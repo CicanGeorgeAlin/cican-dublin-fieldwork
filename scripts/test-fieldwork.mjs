@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const records=Array.from({length:8},(_,i)=>JSON.parse(fs.readFileSync("data/catalogue-"+String(i).padStart(2,"0")+".json","utf8"))).flat();
+const app=fs.readFileSync("app.js","utf8"),html=fs.readFileSync("index.html","utf8"),sw=fs.readFileSync("sw.js","utf8");
+test("all 7,535 NIAH records are present and unique",()=>{assert.equal(records.length,7535);assert.equal(new Set(records.map(x=>x.id)).size,7535);assert.equal(new Set(records.map(x=>x.national_inventory_reference)).size,7535);assert.ok(records.every(x=>/^\d{8}$/.test(x.national_inventory_reference)))});
+test("all records have valid source-derived Dublin coordinates",()=>{assert.ok(records.every(x=>Number.isFinite(x.latitude)&&x.latitude>=51&&x.latitude<=56&&Number.isFinite(x.longitude)&&x.longitude>=-11&&x.longitude<=-5));assert.ok(records.every(x=>x.coordinate_verification_status==="SOURCE_DERIVED_NOT_FIELD_VERIFIED"))});
+test("field app includes encrypted local storage, GPS, camera and Maps",()=>{for(const t of ["PBKDF2","AES-GCM","indexedDB","getCurrentPosition","enableHighAccuracy:true","gps_verified","EXPORT ENCRYPTED BACKUP","google.com/maps/dir/"])assert.ok(app.includes(t),"missing "+t);assert.match(html,/capture="environment"/)});
+test("source coordinates are distinct from founder GPS",()=>{assert.match(app,/coordinate_samples/);assert.match(html,/SOURCE-DERIVED · NOT FIELD VERIFIED/);assert.match(app,/gps_verified/)});
+test("PWA shell and catalogue shards are cached offline",()=>{assert.match(html,/manifest.webmanifest/);assert.match(sw,/catalogue-/);assert.match(sw,/cican-fieldwork-v1/)});
